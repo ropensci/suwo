@@ -463,7 +463,17 @@ query_wikiaves <-
 
     # add file format
     # query_output_df$format <- format
-    query_output_df$country <- "Brazil"
+    query_output_df$country <- rep("Brazil", nrow(query_output_df))
+
+    # WikiAves labels observations outside Brazil as "FORA DO BRASIL/EX"
+    if ("local" %in% names(query_output_df)) {
+      is_outside_brazil <- grepl(
+        "FORA DO BRASIL/EX",
+        query_output_df$local,
+        ignore.case = TRUE
+      )
+      query_output_df$country[is_outside_brazil] <- NA_character_
+    }
 
     query_output_df$observation_url <- paste0(
       "https://www.wikiaves.com.br/",

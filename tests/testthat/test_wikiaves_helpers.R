@@ -173,3 +173,124 @@ test_that("access_wikiaves() validates arguments before touching network or brow
   expect_error(access_wikiaves(user_data_dir = ""))
   expect_error(access_wikiaves(set_env = "yes"))
 })
+
+test_that("query_wikiaves() sets country to NA for FORA DO BRASIL/EX", {
+  fake_cookies <- jsonlite::toJSON(
+    list(
+      cf_clearance = "not_a_real_value",
+      PHPSESSID = "not_a_real_session",
+      browser_ua = "Mozilla/5.0"
+    ),
+    auto_unbox = TRUE
+  )
+
+  mock_wikiaves <- function(req) {
+    url <- req$url
+    if (grepl("getTaxonsJSON\\.php", url)) {
+      return(httr2::response_json(
+        body = list(list(id = "10238", label = "Harpia harpyja"))
+      ))
+    }
+    if (grepl("getRegistrosJSON\\.php", url)) {
+      return(httr2::response_json(
+        body = list(
+          registros = list(
+            total = 3,
+            itens = list(
+              "1" = list(
+                id = "1",
+                tipo = "S",
+                id_usuario = "10",
+                sp = list(
+                  id = "10238",
+                  nome = "Harpia harpyja",
+                  nvt = "gaviao-real",
+                  idwiki = "gaviao-real"
+                ),
+                autor = "User One",
+                perfil = "userone",
+                data = "2020-10-20",
+                is_questionada = FALSE,
+                local = "Alta Floresta/MT",
+                idMunicipio = "5100250",
+                coms = "1",
+                likes = "2",
+                vis = "3",
+                link = "https://s3.amazonaws.com/media.wikiaves.com.br/1.jpg",
+                dura = "10s"
+              ),
+              "2" = list(
+                id = "2",
+                tipo = "S",
+                id_usuario = "11",
+                sp = list(
+                  id = "10238",
+                  nome = "Harpia harpyja",
+                  nvt = "gaviao-real",
+                  idwiki = "gaviao-real"
+                ),
+                autor = "User Two",
+                perfil = "usertwo",
+                data = "2021-05-01",
+                is_questionada = FALSE,
+                local = "FORA DO BRASIL/EX",
+                idMunicipio = "0",
+                coms = "0",
+                likes = "1",
+                vis = "2",
+                link = "https://s3.amazonaws.com/media.wikiaves.com.br/2.jpg",
+                dura = "15s"
+              ),
+              "3" = list(
+                id = "3",
+                tipo = "S",
+                id_usuario = "12",
+                sp = list(
+                  id = "10238",
+                  nome = "Harpia harpyja",
+                  nvt = "gaviao-real",
+                  idwiki = "gaviao-real"
+                ),
+                autor = "User Three",
+                perfil = "userthree",
+                data = "2022-06-15",
+                is_questionada = FALSE,
+                local = "",
+                idMunicipio = "0",
+                coms = "0",
+                likes = "0",
+                vis = "1",
+                link = "https://s3.amazonaws.com/media.wikiaves.com.br/3.jpg",
+                dura = "20s"
+              )
+            )
+          )
+        )
+      ))
+    }
+    httr2::response(status_code = 200, body = charToRaw("ok"))
+  }
+
+  testthat::local_mocked_bindings(
+    is_online = function() TRUE,
+    .package = "httr2"
+  )
+
+  res <- httr2::with_mocked_responses(
+    mock_wikiaves,
+    query_wikiaves(
+      species = "Harpia harpyja",
+      format = "sound",
+      cookies = fake_cookies,
+      pb = FALSE,
+      verbose = FALSE
+    )
+  )
+
+  expect_s3_class(res, "data.frame")
+  expect_equal(nrow(res), 3L)
+  expect_identical(res$country[res$key == "1"], "Brazil")
+  expect_true(is.na(res$country[res$key == "2"]))
+  expect_type(res$country, "character")
+  expect_identical(res$country[res$key == "3"], "Brazil")
+})
